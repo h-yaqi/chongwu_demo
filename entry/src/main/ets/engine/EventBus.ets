@@ -14,7 +14,7 @@ interface Subscription {
 }
 
 export class EventBus {
-  private static instance: EventBus;
+  private static instance: EventBus | null = null;
   private listeners: Map<string, Subscription[]> = new Map();
   private idCounter: number = 0;
 
@@ -24,7 +24,7 @@ export class EventBus {
     if (!EventBus.instance) {
       EventBus.instance = new EventBus();
     }
-    return EventBus.instance;
+    return EventBus.instance!;
   }
 
   /**
@@ -74,13 +74,12 @@ export class EventBus {
    * 取消订阅
    */
   unsubscribe(subscriptionId: string): void {
-    for (const [key, subs] of this.listeners.entries()) {
-      const filtered = subs.filter(s => s.id !== subscriptionId);
+    this.listeners.forEach((subs: Subscription[], key: string) => {
+      const filtered = subs.filter((s: Subscription) => s.id !== subscriptionId);
       if (filtered.length !== subs.length) {
         this.listeners.set(key, filtered);
-        return;
       }
-    }
+    });
   }
 
   /**
@@ -96,8 +95,12 @@ export class EventBus {
    */
   getSubscriptionCount(): number {
     let count = 0;
-    for (const subs of this.listeners.values()) {
-      count += subs.length;
+    const keys = Array.from(this.listeners.keys());
+    for (let i = 0; i < keys.length; i++) {
+      const subs = this.listeners.get(keys[i]);
+      if (subs) {
+        count += subs.length;
+      }
     }
     return count;
   }

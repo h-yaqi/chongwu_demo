@@ -80,7 +80,7 @@ export class McpService {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json'
     };
-    if (apiKey) {
+    if (apiKey.length > 0) {
       headers['Authorization'] = `Bearer ${apiKey}`;
     }
 

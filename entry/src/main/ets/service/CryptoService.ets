@@ -4,6 +4,7 @@
  */
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
+import { util } from '@kit.ArkUtil';
 
 const PREF_STORE_NAME = 'mcp_auth_secure';
 const ENCRYPTION_KEY_ALIAS = 'linghe_mcp_key';
@@ -84,8 +85,9 @@ export class CryptoService {
 
   private simpleEncrypt(plainText: string, salt: string): string {
     const combined = `${salt}:${plainText}`;
-    // Base64编码
-    const encoded = Buffer.from(combined, 'utf-8').toString('base64');
+    // 使用 util.Base64Helper 进行编码
+    const helper = new util.Base64Helper();
+    const encoded = helper.encodeToStringSync(util.TextEncoder.create().encodeInto(combined));
     return `ENC:${encoded}`;
   }
 
@@ -94,7 +96,8 @@ export class CryptoService {
       return encoded; // 未加密的旧数据
     }
     const base64Part = encoded.substring(4);
-    const decoded = Buffer.from(base64Part, 'base64').toString('utf-8');
+    const helper = new util.Base64Helper();
+    const decoded = util.TextDecoder.create().decodeWithStream(helper.decodeSync(base64Part));
     const prefix = `${salt}:`;
     if (decoded.startsWith(prefix)) {
       return decoded.substring(prefix.length);

@@ -167,6 +167,7 @@ struct Index {
       if (this.hunger < 30) {
         this.emotionValue = Math.max(-100, this.emotionValue - 2);
       }
+      // 保持浮点累计，展示端需取整或toFixed(1)
       this.energy = Math.min(100, this.energy + 0.5);
 
       // 持久化
@@ -361,11 +362,26 @@ struct Index {
       .borderRadius(18)
       .justifyContent(FlexAlign.Center)
       .onClick(() => { this.showSidePanel = !this.showSidePanel; })
+
+      // 测试页入口（后期技术验证完成后删除此按钮）
+      Column() {
+        Text('🧪')
+          .fontSize(20)
+      }
+      .width(36)
+      .height(36)
+      .backgroundColor('#40000000')
+      .borderRadius(18)
+      .justifyContent(FlexAlign.Center)
+      .margin({ left: 8 })
+      .onClick(() => {
+        router.pushUrl({ url: 'pages/TestPage' });
+      })
     }
     .width('100%')
     .height(56)
     .padding({ left: 16, right: 16 })
-    .backgroundColor('#43A047')
+    .backgroundColor($r('app.color.primary_green'))
     .shadow({ radius: 4, color: '#40000000', offsetX: 0, offsetY: 2 })
   }
 
@@ -472,294 +488,5 @@ struct Index {
     if (this.emotionValue >= -20) return '😐';
     if (this.emotionValue >= -60) return '😢';
     return '😭';
-  }
-}
-import { router } from '@kit.ArkUI'
-import { PenguinPet } from '../components/PenguinPet'
-import { StatusPanel } from '../components/StatusPanel'
-import { ActionPanel } from '../components/ActionPanel'
-
-/**
- * QQ宠物Demo主页面
- * 实现桌面宠物交互功能
- */
-@Entry
-@Component
-struct Index {
-  // 宠物状态
-  @State hunger: number = 80
-  @State happiness: number = 90
-  @State health: number = 100
-  @State energy: number = 70
-  
-  // 宠物位置（支持拖拽）
-  @State petX: number = 150
-  @State petY: number = 100
-  
-  // 交互状态
-  @State isEating: boolean = false
-  @State isPlaying: boolean = false
-  @State isJumping: boolean = false
-  @State isHappy: boolean = false
-  @State message: string = ''
-  
-  // 时间相关
-  @State currentTime: string = ''
-  @State petAge: number = 0
-  
-  private statusTimer: number = -1
-  private ageTimer: number = -1
-  
-  aboutToAppear() {
-    this.updateTime()
-    this.startStatusDecay()
-    this.startAgeCounter()
-  }
-  
-  aboutToDisappear() {
-    if (this.statusTimer !== -1) {
-      clearInterval(this.statusTimer)
-    }
-    if (this.ageTimer !== -1) {
-      clearInterval(this.ageTimer)
-    }
-  }
-  
-  // 更新时间
-  private updateTime() {
-    const now = new Date()
-    this.currentTime = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`
-    
-    setInterval(() => {
-      const now = new Date()
-      this.currentTime = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`
-    }, 60000)
-  }
-  
-  // 状态自然衰减
-  private startStatusDecay() {
-    this.statusTimer = setInterval(() => {
-      // 饥饿度下降
-      this.hunger = Math.max(0, this.hunger - 1)
-      
-      // 心情受饥饿影响
-      if (this.hunger < 30) {
-        this.happiness = Math.max(0, this.happiness - 2)
-      }
-      
-      // 健康受饥饿和心情影响
-      if (this.hunger < 20 || this.happiness < 20) {
-        this.health = Math.max(0, this.health - 1)
-      }
-      
-      // 精力自然恢复
-      this.energy = Math.min(100, this.energy + 0.5)
-      
-      // 更新心情表情
-      this.isHappy = this.happiness > 70
-    }, 5000)
-  }
-  
-  // 年龄计数器
-  private startAgeCounter() {
-    this.ageTimer = setInterval(() => {
-      this.petAge++
-    }, 60000)
-  }
-  
-  build() {
-    Column() {
-      // 顶部信息栏
-      this.TopBar()
-      
-      // 主内容区域
-      Stack() {
-        // 背景装饰
-        Column()
-          .width('100%')
-          .height('100%')
-          .linearGradient({
-            direction: GradientDirection.Bottom,
-            colors: [['#E3F2FD', 0], ['#BBDEFB', 0.5], ['#90CAF9', 1]]
-          })
-        
-        Column() {
-          // 宠物展示区域
-          this.PetArea()
-          
-          Blank().layoutWeight(1)
-          
-          // 底部控制面板
-          this.ControlPanel()
-        }
-        .width('100%')
-        .height('100%')
-      }
-      .layoutWeight(1)
-    }
-    .width('100%')
-    .height('100%')
-  }
-  
-  @Builder
-  TopBar() {
-    Row() {
-      Text('🐧 QQ宠物Demo')
-        .fontSize(20)
-        .fontWeight(FontWeight.Bold)
-        .fontColor('#FFFFFF')
-      
-      Blank()
-      
-      Row() {
-        Text(this.currentTime)
-          .fontSize(14)
-          .fontColor('#FFFFFF')
-        
-        Text(` | 年龄: ${this.petAge}分钟`)
-          .fontSize(14)
-          .fontColor('#FFFFFF')
-          .margin({ right: 15 })
-        
-        // 游乐场入口按钮
-        Button('🎮')
-          .fontSize(18)
-          .width(35)
-          .height(35)
-          .backgroundColor('#40000000')
-          .borderRadius(18)
-          .onClick(() => {
-            // 跳转到游乐场页面
-            router.pushUrl({
-              url: 'pages/PetPlayground'
-            })
-          })
-      }
-    }
-    .width('100%')
-    .height(50)
-    .padding({ left: 20, right: 20 })
-    .backgroundColor('#2196F3')
-    .shadow({ radius: 4, color: '#40000000', offsetX: 0, offsetY: 2 })
-  }
-  
-  @Builder
-  PetArea() {
-    Column() {
-      Stack() {
-        // 宠物阴影
-        Column()
-          .width(60)
-          .height(15)
-          .backgroundColor('#30000000')
-          .borderRadius(30)
-          .margin({ top: 130 })
-        
-        // 企鹅宠物
-        PenguinPet({
-          petX: this.petX,
-          petY: this.petY,
-          isJumping: this.isJumping,
-          isHappy: this.isHappy,
-          isEating: this.isEating
-        })
-      }
-      .width(150)
-      .height(160)
-      .margin({ top: 20 })
-      .gesture(
-        // 组合手势：点击跳跃 + 长按拖拽
-        GestureGroup(GestureMode.Exclusive,
-          TapGesture({ count: 1 })
-            .onAction(() => {
-              this.onPetTap()
-            }),
-          PanGesture({ direction: PanDirection.All })
-            .onActionUpdate((event: GestureEvent) => {
-              this.petX += event.offsetX
-              this.petY += event.offsetY
-            })
-        )
-      )
-      
-      // 宠物名字和心情
-      Column() {
-        Text('小企鹅')
-          .fontSize(16)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#333333')
-        
-        Text(this.getMoodText())
-          .fontSize(14)
-          .fontColor('#666666')
-          .margin({ top: 5 })
-      }
-      .margin({ top: 10 })
-    }
-    .width('100%')
-    .margin({ top: 20 })
-  }
-  
-  @Builder
-  ControlPanel() {
-    Column() {
-      // 状态面板
-      StatusPanel({
-        hunger: this.hunger,
-        happiness: this.happiness,
-        health: this.health,
-        energy: this.energy
-      })
-      
-      Blank().height(15)
-      
-      // 操作面板
-      ActionPanel({
-        hunger: $hunger,
-        happiness: $happiness,
-        health: $health,
-        energy: $energy,
-        isEating: $isEating,
-        isPlaying: $isPlaying,
-        message: $message
-      })
-    }
-    .width('100%')
-    .padding({ left: 20, right: 20, bottom: 20 })
-  }
-  
-  // 点击宠物
-  private onPetTap() {
-    // 触发跳跃动画
-    this.isJumping = true
-    setTimeout(() => {
-      this.isJumping = false
-    }, 300)
-    
-    // 增加心情
-    if (this.happiness < 100) {
-      this.happiness = Math.min(100, this.happiness + 3)
-    }
-    
-    // 显示心情文字
-    this.message = '嘿嘿，被摸了一下~'
-    setTimeout(() => {
-      this.message = ''
-    }, 2000)
-  }
-  
-  // 获取心情文字
-  private getMoodText(): string {
-    if (this.happiness >= 80) {
-      return '😊 开心极了！'
-    } else if (this.happiness >= 60) {
-      return '🙂 心情不错'
-    } else if (this.happiness >= 40) {
-      return '😐 还可以吧'
-    } else if (this.happiness >= 20) {
-      return '😢 有点难过'
-    } else {
-      return '😭 很不开心！'
-    }
   }
 }

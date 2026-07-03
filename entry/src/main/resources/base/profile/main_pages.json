@@ -1,6 +1,7 @@
 {
   "src": [
     "pages/Index",
-    "pages/PetPlayground"
+    "pages/PetPlayground",
+    "pages/TestPage"
   ]
 }

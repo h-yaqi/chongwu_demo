@@ -4,7 +4,7 @@
  */
 import { relationalStore } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
-import { Pet, Memory, ActionRule, McpTool, TriggerType } from '../model/DataModels';
+import { Pet, Memory, ActionRule, McpTool, TriggerType, CreatePetInput, CreateMemoryInput, CreateMcpToolInput } from '../model/DataModels';
 
 const DB_NAME = 'linghe.db';
 const DB_VERSION = 1;
@@ -126,7 +126,7 @@ export class DatabaseManager {
   }
 
   // ==================== Pets CRUD ====================
-  async createPet(pet: Omit<Pet, 'id'>): Promise<number> {
+  async createPet(pet: CreatePetInput): Promise<number> {
     const store = this.getStore();
     const bucket: relationalStore.ValuesBucket = {
       'name': pet.name,
@@ -215,13 +215,13 @@ export class DatabaseManager {
       emotionValue: rs.getLong(rs.getColumnIndex('emotion_value')),
       energy: rs.getLong(rs.getColumnIndex('energy')),
       hunger: rs.getLong(rs.getColumnIndex('hunger')),
-      skills: JSON.parse(rs.getString(rs.getColumnIndex('skills'))),
+      skills: JSON.parse(rs.getString(rs.getColumnIndex('skills'))) as Record<string, number>,
       resumeTag: rs.getString(rs.getColumnIndex('resume_tag'))
     };
   }
 
   // ==================== Memories CRUD ====================
-  async insertMemory(mem: Omit<Memory, 'id'>): Promise<number> {
+  async insertMemory(mem: CreateMemoryInput): Promise<number> {
     const store = this.getStore();
     const bucket: relationalStore.ValuesBucket = {
       'pet_id': mem.petId,
@@ -249,7 +249,7 @@ export class DatabaseManager {
         userInput: resultSet.getString(resultSet.getColumnIndex('user_input')),
         petReply: resultSet.getString(resultSet.getColumnIndex('pet_reply')),
         emotionLabel: resultSet.getString(resultSet.getColumnIndex('emotion_label')),
-        extractedEntities: JSON.parse(resultSet.getString(resultSet.getColumnIndex('extracted_entities'))),
+        extractedEntities: JSON.parse(resultSet.getString(resultSet.getColumnIndex('extracted_entities'))) as string[],
         timestamp: resultSet.getLong(resultSet.getColumnIndex('timestamp'))
       });
     }
@@ -299,7 +299,7 @@ export class DatabaseManager {
   }
 
   // ==================== McpTools CRUD ====================
-  async insertMcpTool(tool: Omit<McpTool, 'id'>): Promise<number> {
+  async insertMcpTool(tool: CreateMcpToolInput): Promise<number> {
     const store = this.getStore();
     const bucket: relationalStore.ValuesBucket = {
       'tool_name': tool.toolName,
@@ -351,7 +351,7 @@ export class DatabaseManager {
       toolName: rs.getString(rs.getColumnIndex('tool_name')),
       description: rs.getString(rs.getColumnIndex('description')),
       apiEndpoint: rs.getString(rs.getColumnIndex('api_endpoint')),
-      inputSchema: JSON.parse(rs.getString(rs.getColumnIndex('input_schema'))),
+      inputSchema: JSON.parse(rs.getString(rs.getColumnIndex('input_schema'))) as object,
       authKeyEncrypted: rs.getString(rs.getColumnIndex('auth_key_encrypted')),
       isInstalled: rs.getLong(rs.getColumnIndex('is_installed')) === 1
     };

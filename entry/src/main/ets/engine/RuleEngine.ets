@@ -4,7 +4,7 @@
  * 监听事件，根据 action_rules 表匹配动作，按 priority ASC（1最高）取最高优先级匹配项
  * 预留 IActionGenerator 扩展接口（V2版本可根据骨架JSON和情绪向量生成新关键帧）
  */
-import { ActionEvent, ActionRule } from '../model/DataModels';
+import { ActionEvent, ActionRule, TriggerType } from '../model/DataModels';
 import { DatabaseManager } from '../service/DatabaseManager';
 import { EventBus } from './EventBus';
 
@@ -74,7 +74,7 @@ export class RuleEngine {
         if (generatedAction) {
           return {
             id: -1,
-            triggerType: event.triggerType as 'emotion' | 'skill' | 'click' | 'idle',
+            triggerType: event.triggerType as TriggerType,
             triggerValue: event.triggerValue,
             actionName: generatedAction,
             priority: 99

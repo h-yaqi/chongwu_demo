@@ -58,26 +58,55 @@ export interface ActionEvent {
   source: string;            // 事件来源标识
 }
 
-// ==================== 动作优先级常量 ====================
-export const ACTION_PRIORITY = {
-  EMOTION: 1,     // 情绪变化（最高）
-  SKILL: 2,       // 技能解锁/成就事件
-  CLICK: 3,       // UI点击交互
-  IDLE: 4         // 默认待机动画（最低）
-} as const;
+// ==================== 创建输入接口（替代Omit） ====================
+export interface CreatePetInput {
+  name: string;
+  skeletonId: string;
+  textureUrl: string;
+  personalityTag: string;
+  emotionValue: number;
+  energy: number;
+  hunger: number;
+  skills: Record<string, number>;
+  resumeTag: string;
+}
 
-// ==================== 简历阈值常量 ====================
-export const RESUME_THRESHOLDS = {
-  MASTERY: 5,     // 精通
-  EXPERT: 10,     // 资深
-  MASTER: 20      // 大师
-} as const;
+export interface CreateMemoryInput {
+  petId: number;
+  userInput: string;
+  petReply: string;
+  emotionLabel: string;
+  extractedEntities: string[];
+  timestamp: number;
+}
 
-export const RESUME_PREFIX = {
-  MASTERY: '精通',
-  EXPERT: '资深',
-  MASTER: ''
-} as const;
+export interface CreateMcpToolInput {
+  toolName: string;
+  description: string;
+  apiEndpoint: string;
+  inputSchema: object;
+  authKeyEncrypted: string;
+  isInstalled: boolean;
+}
+
+// ==================== 动作优先级枚举 ====================
+export enum ActionPriority {
+  EMOTION = 1,
+  SKILL = 2,
+  CLICK = 3,
+  IDLE = 4
+}
+
+// ==================== 简历阈值枚举 ====================
+export enum ResumeThreshold {
+  MASTERY = 5,
+  EXPERT = 10,
+  MASTER = 20
+}
+
+// ==================== 简历前缀映射 ====================
+export const RESUME_PREFIX_MASTERY: string = '精通';
+export const RESUME_PREFIX_EXPERT: string = '资深';
 
 // ==================== 情绪标签映射 ====================
 export const EMOTION_LABEL_MAP: Record<string, number> = {
@@ -114,8 +143,6 @@ export interface ToolCall {
 // ==================== 点击部位枚举 ====================
 export type PetBodyPart = 'head' | 'body' | 'hand';
 
-export const BODY_PART_CLICK_EVENT: Record<PetBodyPart, string> = {
-  'head': 'head_tap',
-  'body': 'body_tap',
-  'hand': 'hand_tap'
-};
+export const BODY_PART_HEAD: string = 'head_tap';
+export const BODY_PART_BODY: string = 'body_tap';
+export const BODY_PART_HAND: string = 'hand_tap';

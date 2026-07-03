@@ -6,7 +6,7 @@
  */
 import { DatabaseManager } from './DatabaseManager';
 import { EventBus } from '../engine/EventBus';
-import { RESUME_THRESHOLDS, RESUME_PREFIX } from '../model/DataModels';
+import { ResumeThreshold, RESUME_PREFIX_MASTERY, RESUME_PREFIX_EXPERT } from '../model/DataModels';
 
 /**
  * 实体提取结果
@@ -80,19 +80,21 @@ export class ResumeService {
       return;
     }
 
-    const currentSkills: Record<string, number> = { ...pet.skills };
+    // 深拷贝skills（ArkTS不支持对象展开）
+    const currentSkills: Record<string, number> = JSON.parse(JSON.stringify(pet.skills)) as Record<string, number>;
     const triggeredSkills: string[] = [];
 
     // Step 3: 增量更新（仅处理本轮entities）
-    for (const entity of entities) {
+    for (let i = 0; i < entities.length; i++) {
+      const entity = entities[i];
       if (currentSkills[entity] !== undefined) {
-        currentSkills[entity] += 1;
+        currentSkills[entity] = (currentSkills[entity] as number) + 1;
       } else {
         currentSkills[entity] = 1;
       }
 
       // Step 4: 检查是否达到阈值
-      if (currentSkills[entity] === RESUME_THRESHOLDS.MASTERY) {
+      if (currentSkills[entity] === ResumeThreshold.MASTERY) {
         triggeredSkills.push(entity);
       }
     }
@@ -103,8 +105,9 @@ export class ResumeService {
     }
 
     // Step 5: 达到阈值 → 更新简历标签
-    for (const skill of triggeredSkills) {
-      const tag = this.buildResumeTag(skill, currentSkills[skill]);
+    for (let i = 0; i < triggeredSkills.length; i++) {
+      const skill = triggeredSkills[i];
+      const tag = this.buildResumeTag(skill, currentSkills[skill] as number);
       await this.db.updatePetResumeTag(petId, tag);
 
       // 触发skill_unlock事件 → 播放庆祝动画
@@ -131,12 +134,12 @@ export class ResumeService {
    * 根据技能计数构建简历标签
    */
   private buildResumeTag(skill: string, count: number): string {
-    if (count >= RESUME_THRESHOLDS.MASTER) {
+    if (count >= ResumeThreshold.MASTER) {
       return `${skill}大师`;
-    } else if (count >= RESUME_THRESHOLDS.EXPERT) {
-      return `${RESUME_PREFIX.EXPERT}${skill}开发者`;
-    } else if (count >= RESUME_THRESHOLDS.MASTERY) {
-      return `${RESUME_PREFIX.MASTERY}${skill}`;
+    } else if (count >= ResumeThreshold.EXPERT) {
+      return `${RESUME_PREFIX_EXPERT}${skill}开发者`;
+    } else if (count >= ResumeThreshold.MASTERY) {
+      return `${RESUME_PREFIX_MASTERY}${skill}`;
     }
     return '';
   }
@@ -152,18 +155,23 @@ export class ResumeService {
     const pet = await this.db.getPet(petId);
     if (!pet) return null;
 
-    const skillTree = Object.entries(pet.skills).map(([name, count]) => {
+    // 使用Object.keys替代Object.entries（ArkTS限制）
+    const skillKeys = Object.keys(pet.skills);
+    const skillTree: Array<{ name: string; count: number; level: string; progress: number }> = [];
+    for (let i = 0; i < skillKeys.length; i++) {
+      const skillName = skillKeys[i];
+      const count = pet.skills[skillName] as number;
       let level = '入门';
-      let progress = Math.min(100, (count / RESUME_THRESHOLDS.MASTER) * 100);
-      if (count >= RESUME_THRESHOLDS.MASTER) {
+      let progress = Math.min(100, (count / ResumeThreshold.MASTER) * 100);
+      if (count >= ResumeThreshold.MASTER) {
         level = '大师';
-      } else if (count >= RESUME_THRESHOLDS.EXPERT) {
+      } else if (count >= ResumeThreshold.EXPERT) {
         level = '资深';
-      } else if (count >= RESUME_THRESHOLDS.MASTERY) {
+      } else if (count >= ResumeThreshold.MASTERY) {
         level = '精通';
       }
-      return { name, count, level, progress };
-    });
+      skillTree.push({ name: skillName, count: count, level: level, progress: progress });
+    }
 
     // 按计数降序排列
     skillTree.sort((a, b) => b.count - a.count);

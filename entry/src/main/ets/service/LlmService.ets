@@ -11,6 +11,54 @@ import { ChatMessage, LlmResponse, ToolCall, Pet, Memory } from '../model/DataMo
 import { DatabaseManager } from './DatabaseManager';
 import { McpService } from './McpService';
 
+// ==================== LLM API 接口定义 ====================
+interface LlmApiFunction {
+  name: string;
+  arguments: string;
+}
+
+interface LlmApiToolCallRaw {
+  id: string;
+  type: string;
+  function: LlmApiFunction;
+}
+
+interface LlmApiMessage {
+  content: string | null;
+  tool_calls: LlmApiToolCallRaw[] | null;
+}
+
+interface LlmApiChoice {
+  index: number;
+  message: LlmApiMessage;
+  finish_reason: string;
+}
+
+interface LlmApiResponse {
+  id: string;
+  choices: LlmApiChoice[];
+  model: string;
+}
+
+interface LlmApiToolDef {
+  type: string;
+  function: LlmApiToolFuncDef;
+}
+
+interface LlmApiToolFuncDef {
+  name: string;
+  description: string;
+  parameters: object;
+}
+
+interface LlmApiRequestBody {
+  model: string;
+  messages: ChatMessage[];
+  temperature: number;
+  max_tokens: number;
+  tools: LlmApiToolDef[];
+}
+
 const LLM_API_ENDPOINT = 'https://api.openai.com/v1/chat/completions';
 const LLM_MODEL = 'gpt-4o-mini';
 const LLM_TIMEOUT_MS = 15000;
@@ -103,7 +151,7 @@ ${toolsDesc}
     ];
 
     // 注入最近记忆（按时间正序）
-    const sortedMemories = [...memories].reverse();
+    const sortedMemories = memories.slice().reverse();
     for (const mem of sortedMemories) {
       messages.push({ role: 'user', content: mem.userInput });
       messages.push({ role: 'assistant', content: mem.petReply });
@@ -125,16 +173,22 @@ ${toolsDesc}
     const httpRequest = http.createHttp();
 
     try {
-      const requestBody: object = {
+      const requestBody: LlmApiRequestBody = {
         model: LLM_MODEL,
         messages: messages,
         temperature: 0.8,
-        max_tokens: 200
+        max_tokens: 200,
+        tools: []
       };
 
-      // 如果有可用工具，添加tools参数
+      // 如果有可用工具，添加工具定义
       if (tools.length > 0) {
-        (requestBody as Record<string, Object>)['tools'] = tools;
+        const toolDefs: LlmApiToolDef[] = [];
+        for (let i = 0; i < tools.length; i++) {
+          const t = tools[i] as LlmApiToolDef;
+          toolDefs.push(t);
+        }
+        requestBody.tools = toolDefs;
       }
 
       const response = await Promise.race([
@@ -151,7 +205,7 @@ ${toolsDesc}
         )
       ]);
 
-      const result = JSON.parse((response as http.HttpResponse).result as string);
+      const result: LlmApiResponse = JSON.parse((response as http.HttpResponse).result as string) as LlmApiResponse;
       return this.parseLlmResponse(result);
     } finally {
       httpRequest.destroy();
@@ -161,14 +215,14 @@ ${toolsDesc}
   /**
    * 解析LLM响应，提取内容和情绪标签
    */
-  private parseLlmResponse(result: object): LlmResponse {
-    const choices = (result as Record<string, Object>)['choices'] as Array<Record<string, Object>>;
+  private parseLlmResponse(result: LlmApiResponse): LlmResponse {
+    const choices = result.choices;
     if (!choices || choices.length === 0) {
       return { content: '...', emotionLabel: 'neutral' };
     }
 
-    const message = choices[0]['message'] as Record<string, Object>;
-    let content = (message['content'] as string) || '';
+    const message = choices[0].message;
+    let content: string = message.content ?? '';
 
     // 提取情绪标签 [emotion:xxx]
     let emotionLabel = 'neutral';
@@ -180,21 +234,20 @@ ${toolsDesc}
 
     // 检查是否有工具调用
     const toolCalls: ToolCall[] = [];
-    if (message['tool_calls']) {
-      const rawCalls = message['tool_calls'] as Array<Record<string, Object>>;
-      for (const call of rawCalls) {
-        const func = call['function'] as Record<string, string>;
+    if (message.tool_calls) {
+      for (let i = 0; i < message.tool_calls.length; i++) {
+        const call = message.tool_calls[i];
         toolCalls.push({
-          id: call['id'] as string,
-          toolName: func['name'],
-          arguments: JSON.parse(func['arguments'] || '{}')
+          id: call.id,
+          toolName: call.function.name,
+          arguments: JSON.parse(call.function.arguments || '{}')
         });
       }
     }
 
     return {
-      content,
-      emotionLabel,
+      content: content,
+      emotionLabel: emotionLabel,
       toolCalls: toolCalls.length > 0 ? toolCalls : undefined
     };
   }

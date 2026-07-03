@@ -6,7 +6,8 @@
  */
 import { EventBus } from '../engine/EventBus';
 import { ISpineView } from '../engine/ActionExecutor';
-import { PetBodyPart, BODY_PART_CLICK_EVENT, ActionEvent } from '../model/DataModels';
+import { PetBodyPart, BODY_PART_HEAD, BODY_PART_BODY, BODY_PART_HAND, ActionEvent } from '../model/DataModels';
+import { ClickEvent } from '@kit.ArkUI';
 
 // Spine NAPI桥接模块（由C++层提供）
 // import spineBridge from 'libentry.so';
@@ -147,8 +148,15 @@ export struct SpinePetView {
       part = 'hand';
     }
 
-    // 发送点击事件到EventBus
-    const triggerValue = BODY_PART_CLICK_EVENT[part];
+    // 根据点击部位获取触发值
+    let triggerValue: string;
+    if (part === 'head') {
+      triggerValue = BODY_PART_HEAD;
+    } else if (part === 'body') {
+      triggerValue = BODY_PART_BODY;
+    } else {
+      triggerValue = BODY_PART_HAND;
+    }
     EventBus.getInstance().emit({
       triggerType: 'click',
       triggerValue: triggerValue,
@@ -276,30 +284,39 @@ export struct SpinePetView {
 
 /**
  * SpinePetView 实现 ISpineView 接口的适配器
- * 用于ActionExecutor绑定
+ * 通过回调函数与组件通信，避免直接访问@Component私有字段
  */
 export class SpinePetViewAdapter implements ISpineView {
-  private view: SpinePetView | null = null;
+  private playCallback: ((actionName: string, loop: boolean) => Promise<void>) | null = null;
+  private isPlayingCallback: (() => boolean) | null = null;
+  private stopCallback: (() => void) | null = null;
 
-  setView(view: SpinePetView): void {
-    this.view = view;
+  setCallbacks(
+    playFn: (actionName: string, loop: boolean) => Promise<void>,
+    isPlayingFn: () => boolean,
+    stopFn: () => void
+  ): void {
+    this.playCallback = playFn;
+    this.isPlayingCallback = isPlayingFn;
+    this.stopCallback = stopFn;
   }
 
   async playAnimation(actionName: string, loop: boolean = false): Promise<void> {
-    if (this.view) {
-      await this.view.playAnimation(actionName, loop);
+    if (this.playCallback) {
+      await this.playCallback(actionName, loop);
     }
   }
 
   isPlaying(): boolean {
-    return this.view?.currentAnimName !== 'idle_breathe' &&
-           this.view?.currentAnimName !== 'idle';
+    if (this.isPlayingCallback) {
+      return this.isPlayingCallback();
+    }
+    return false;
   }
 
   stopCurrent(): void {
-    // 强制停止当前动画
-    if (this.view) {
-      this.view.currentAnimName = 'idle';
+    if (this.stopCallback) {
+      this.stopCallback();
     }
   }
 }
